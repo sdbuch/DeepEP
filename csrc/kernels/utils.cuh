@@ -35,6 +35,33 @@
 
 namespace deep_ep {
 
+// mathesis: per-warp clock64 instrumentation for the dispatch kernel.
+// Layout: timing[(sm_id * kDispatchWarpsPerSm + warp_id) * kDispatchTimingSlotsPerWarp + slot]
+// Slots:  0 = warp entry, 7 = warp exit; 1-6 reserved for future sub-iteration captures.
+// `runtime.cu` defines DEEPEP_WARP_TIMING_DEFINED and provides the storage; every
+// other translation unit sees the extern declaration.
+#ifndef DEEPEP_WARP_TIMING_DEFINED
+extern __constant__ uint64_t* deepep_warp_timing_out;
+extern __constant__ int deepep_warp_timing_capacity;
+#endif
+
+constexpr int kDispatchWarpsPerSm = 16;
+constexpr int kDispatchTimingSlotsPerWarp = 8;
+
+__forceinline__ __device__ void record_dispatch_warp_clock(int slot_idx) {
+    auto warp_timing = deepep_warp_timing_out;
+    if (warp_timing == nullptr)
+        return;
+    auto lane = static_cast<int>(threadIdx.x) & 31;
+    if (lane != 0)
+        return;
+    auto sm_id = static_cast<int>(blockIdx.x);
+    auto warp_id = static_cast<int>(threadIdx.x) / 32;
+    auto idx = (sm_id * kDispatchWarpsPerSm + warp_id) * kDispatchTimingSlotsPerWarp + slot_idx;
+    if (idx < deepep_warp_timing_capacity)
+        warp_timing[idx] = clock64();
+}
+
 template <int kBytes>
 struct VecInt {};
 template<> struct VecInt<1> { using vec_t = int8_t; };

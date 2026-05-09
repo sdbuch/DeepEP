@@ -1812,4 +1812,7 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
         .def("get_next_low_latency_combine_buffer", &deep_ep::Buffer::get_next_low_latency_combine_buffer);
 
     m.def("is_sm90_compiled", deep_ep::is_sm90_compiled);
+
+    // mathesis: per-warp clock64 timing buffer wiring.
+    m.def("set_warp_timing_out", &deep_ep::set_warp_timing_out);
 }

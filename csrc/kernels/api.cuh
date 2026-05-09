@@ -1,9 +1,15 @@
 // Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 namespace deep_ep {
+
+// mathesis: configure the per-warp clock64 timing buffer for the dispatch
+// kernel. Pass `ptr=nullptr` (or `capacity=0`) to disable. The buffer must
+// hold at least `capacity` uint64s; layout is documented in utils.cuh.
+void set_warp_timing_out(uintptr_t ptr, int capacity);
 
 // Intranode runtime
 namespace intranode {

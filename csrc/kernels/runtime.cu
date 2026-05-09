@@ -5,7 +5,6 @@
 #include "configs.cuh"
 #include "exception.cuh"
 #include "launch.cuh"
-#include "utils.cuh"
 
 #ifndef DISABLE_NVSHMEM
 #include "nvshmem.h"
@@ -13,6 +12,27 @@
 #endif
 
 namespace deep_ep {
+
+// mathesis: device-side storage for the per-warp clock64 timing buffer used
+// by record_dispatch_warp_clock (declared extern in utils.cuh). Defined here
+// in a .cu translation unit so nvcc accepts the __constant__ qualifier; the
+// matching extern declaration is gated by DEEPEP_WARP_TIMING_DEFINED.
+#define DEEPEP_WARP_TIMING_DEFINED
+__constant__ uint64_t* deepep_warp_timing_out = nullptr;
+__constant__ int deepep_warp_timing_capacity = 0;
+
+} // namespace deep_ep
+
+#include "utils.cuh"
+
+namespace deep_ep {
+
+void set_warp_timing_out(uintptr_t ptr, int capacity) {
+    auto p = reinterpret_cast<uint64_t*>(ptr);
+    auto cap = (p == nullptr) ? 0 : capacity;
+    CUDA_CHECK(cudaMemcpyToSymbol(deepep_warp_timing_out, &p, sizeof(p)));
+    CUDA_CHECK(cudaMemcpyToSymbol(deepep_warp_timing_capacity, &cap, sizeof(cap)));
+}
 
 namespace intranode {
 

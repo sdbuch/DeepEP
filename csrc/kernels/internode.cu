@@ -404,6 +404,9 @@ dispatch(int4* recv_x, float* recv_x_scales, int64_t* recv_topk_idx, float* recv
     auto target_rank = role_meta.second; // Not applicable for RDMA senders
     EP_DEVICE_ASSERT(num_warps == kNumDispatchRDMASenderWarps + 1 + NUM_MAX_NVL_PEERS);
 
+    // mathesis: per-warp entry timestamp; matched by the exit timestamps below.
+    record_dispatch_warp_clock(0);
+
     // Data checks
     EP_DEVICE_ASSERT(num_topk <= 32);
 
@@ -833,8 +836,11 @@ dispatch(int4* recv_x, float* recv_x_scales, int64_t* recv_topk_idx, float* recv
             forward_channel_retired[dst_nvl_rank] = true;
     } else if (warp_role == WarpRole::kForwarderCoordinator) {
         // Extra warps for forwarder coordinator should exit directly
-        if (target_rank > 0)
+        if (target_rank > 0) {
+            // mathesis: capture exit before the early return.
+            record_dispatch_warp_clock(7);
             return;
+        }
 
         // Forward warp coordinator
         EP_STATIC_ASSERT(kNumRDMARanks <= 32, "Invalid number of RDMA peers");
@@ -989,6 +995,11 @@ dispatch(int4* recv_x, float* recv_x_scales, int64_t* recv_topk_idx, float* recv
                 st_relaxed_sys_global(nvl_channel_head.buffer(), cached_channel_head_idx);
         }
     }
+
+    // mathesis: per-warp exit timestamp. Reached by every warp that did not
+    // early-return above (only kForwarderCoordinator with target_rank > 0
+    // does, and that path records its own exit).
+    record_dispatch_warp_clock(7);
 }
 
 void dispatch(void* recv_x, float* recv_x_scales, int64_t* recv_topk_idx, float* recv_topk_weights, void* recv_src_meta,
